@@ -77,15 +77,16 @@ distribution_svg <- function(stat,critical,df=NA,tail='two',alpha=.05,p=.05,meth
   lo<--hi
   height<-398
  }
- xx<-seq(lo,hi,length.out=1001);density<-pdf(if(positive)pmax(xx,.001) else xx);ymax<-max(density[is.finite(density)]);X<-function(x)56+454*(x-lo)/(hi-lo);Y<-function(y)232-155*y/ymax
+ boundaries<-c(-critical,critical,stat,-abs(stat),abs(stat))
+ xx<-sort(unique(c(seq(lo,hi,length.out=1001),boundaries[boundaries>=lo & boundaries<=hi])));density<-pdf(if(positive)pmax(xx,.001) else xx);ymax<-max(density[is.finite(density)]);X<-function(x)56+454*(x-lo)/(hi-lo);Y<-function(y)232-155*y/ymax
  rejection<-if(tail=='two')abs(xx)>=critical else if(tail=='left')xx<= -critical else xx>=critical
  extreme<-if(tail=='two')abs(xx)>=abs(stat) else if(tail=='left')xx<=stat else xx>=stat
  label<-if(isF)'F' else if(ischi)'χ²' else if(method=='t')paste0('t(',format(round(df,2),trim=TRUE),')') else method
  peak_x<-max(125,min(435,X(xx[which.max(density)])))
  out<-c(sprintf('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 %d" role="img" style="width:100%%;font-family:Microsoft JhengHei,Arial,sans-serif"><rect width="560" height="%d" fill="white"/>',height,height),svg_text(peak_x,48,h0,'#183d47',14))
  out<-c(out,'<defs><marker id="area-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#1e40af" stroke="white" stroke-width="2" paint-order="stroke fill"/></marker><marker id="p-area-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#c97908" stroke="white" stroke-width="2" paint-order="stroke fill"/></marker></defs>')
- for(layer in 1:2){mask<-if(layer==1)rejection else extreme;run<-rle(mask);end<-cumsum(run$lengths);start<-end-run$lengths+1
- for(i in which(run$values)){ids<-start[i]:end[i];points<-paste(sprintf('%.2f,%.2f',X(xx[ids]),Y(density[ids])),collapse=' ');out<-c(out,sprintf('<polygon points="%.2f,232 %s %.2f,232" fill="%s"/>',X(xx[ids[1]]),points,X(xx[ids[length(ids)]]),if(layer==1)'#1e40af' else '#fbbf24'))}}
+ for(layer in 1:2){mask<-if(layer==1)extreme else rejection;run<-rle(mask);end<-cumsum(run$lengths);start<-end-run$lengths+1
+ for(i in which(run$values)){ids<-start[i]:end[i];points<-paste(sprintf('%.2f,%.2f',X(xx[ids]),Y(density[ids])),collapse=' ');out<-c(out,sprintf('<polygon points="%.2f,232 %s %.2f,232" fill="%s"/>',X(xx[ids[1]]),points,X(xx[ids[length(ids)]]),if(layer==1)'#fbbf24' else '#1e40af'))}}
  out<-c(out,sprintf('<polyline points="%s" fill="none" stroke="#344b58" stroke-width="2"/><path d="M56 232 H510" stroke="#344b58"/>',paste(sprintf('%.2f,%.2f',X(xx),Y(density)),collapse=' ')))
  for(tick in seq(ceiling(lo),floor(hi),by=1))if(tick>=lo&&tick<=hi)out<-c(out,sprintf('<path d="M%.2f 232 V237" stroke="#344b58"/>',X(tick)),svg_text(X(tick),254,format(tick,trim=TRUE),'#526b76',11))
  cvs<-if(tail=='two')c(-critical,critical) else if(tail=='left')-critical else critical
@@ -111,7 +112,10 @@ distribution_svg <- function(stat,critical,df=NA,tail='two',alpha=.05,p=.05,meth
   px<-max(100,min(460,X(boundary)+side*55))
   out<-c(out,prob_text(px,193,paste0(if(tail=='two')'p/2 = ' else 'p = ',p_fmt(if(tail=='two')p/2 else p)),'#c97908',12),p_area_arrow(px,201,X(target),232-(232-Y(pdf(target)))*.45))
  }
- for(cv in cvs)out<-c(out,sprintf('<path d="M%.2f 70 V232" stroke="#cb7017" stroke-width="1.5" stroke-dasharray="5 4"/>',X(cv)),svg_text(X(cv),64,paste0(if(cv<0)'−' else '+',if(method=='t')'tcv' else 'zcv',' = ',fmt(cv)),'#cb7017',12))
+ for(cv in cvs){
+  cv_x<-X(cv)
+  out<-c(out,area_arrow(cv_x,257,cv_x,232),svg_text(cv_x,268,paste0(if(cv<0)'−' else '+',if(method=='t')'tcv' else 'zcv',' = ',fmt(cv)),'#1e40af',11))
+ }
  out<-c(out,svg_text(X(stat)+if(stat<0)-8 else 8,119,paste0(method,'_obt = ',fmt(stat)),'#dc2626',12,if(stat<0)'end' else 'start'))
  out<-c(out,sprintf('<path d="M%.2f 80 V232" stroke="#dc2626" stroke-width="2.3"/>',X(stat)),svg_text(524,237,label,size=14))
  if(!is.null(ci)){
